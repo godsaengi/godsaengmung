@@ -1,0 +1,65 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+// Use a standard Playwright installation; PLAYWRIGHT_MODULE supports this PC's existing installation.
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const root = path.resolve(__dirname);
+(async () => {
+  const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) });
+  const context = await browser.newContext({ acceptDownloads: true });
+  await context.route('https://quiz.test/**', route => {
+    const name = new URL(route.request().url()).pathname.slice(1) || 'index.html';
+    if (!['index.html', 'scroll.js', 'scroll.css'].includes(name)) return route.abort();
+    return route.fulfill({ contentType: name.endsWith('.css') ? 'text/css' : name.endsWith('.js') ? 'text/javascript' : 'text/html', body: fs.readFileSync(path.join(root, name)) });
+  });
+  const page = await context.newPage({ viewport: { width: 1280, height: 900 } });
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.goto('https://quiz.test/');
+  assert.equal(await page.locator('.face').count(), 6);
+  assert.equal(await page.locator('#weekDays .day').count(), 7);
+  await page.evaluate(() => scrollTo({ top: 500, behavior: 'instant' }));
+  await page.waitForFunction(() => parseFloat(document.getElementById('scene').style.getPropertyValue('--turn')) > 0);
+  const rotated = await page.locator('.cube').evaluate(e => getComputedStyle(e).transform);
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  await page.waitForFunction(() => document.getElementById('scene').style.getPropertyValue('--turn') === '0deg');
+  assert.notEqual(rotated, await page.locator('.cube').evaluate(e => getComputedStyle(e).transform));
+  await page.locator('#motionToggle').click();
+  assert.equal(await page.locator('#motionToggle').getAttribute('aria-pressed'), 'true');
+  await page.locator('[data-study="free"]').click();
+  const ids = await page.evaluate(() => queue);
+  assert.equal(new Set(ids).size, 10);
+  for (let n = 0; n < 10; n++) {
+    const answer = await page.evaluate(() => current().answer);
+    await page.locator('.opt').nth(answer).click();
+    assert.equal(await page.locator('.opt:disabled').count(), 4);
+    await page.locator('#next').click();
+  }
+  assert.match(await page.locator('#finishScore').innerText(), /10 \/ 10/);
+  assert.equal(await page.locator('#weekDays .today.done').count(), 1);
+  const download = page.waitForEvent('download');
+  await page.locator('#finishDownload').click();
+  assert.match((await download).suggestedFilename(), /\.png$/);
+  await page.reload(); assert.equal(await page.locator('#solved').innerText(), '10');
+  assert.equal(await page.locator('#motionToggle').getAttribute('aria-pressed'), 'true');
+  await page.goto('https://quiz.test/?q=17');
+  assert.equal(await page.evaluate(() => queue[0]), 17);
+  assert.equal(await page.locator('#question').evaluate(e => document.activeElement === e), true);
+  const wrong = await page.evaluate(() => (current().answer + 1) % 4);
+  await page.locator('.opt').nth(wrong).click(); await page.locator('#wrong').click();
+  await page.locator('.opt').nth(await page.evaluate(() => current().answer)).click();
+  assert.equal(await page.evaluate(() => state.answers[queue[position]].wrong), false);
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  await page.locator('#filter').selectOption({ index: 2 }); await page.locator('#startTopic').click();
+  assert.equal(await page.evaluate(() => queue.length), 6);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.waitForFunction(() => document.documentElement.classList.contains('motion-off'));
+  await page.reload(); assert.equal(await page.locator('#motionToggle').getAttribute('aria-pressed'), 'true');
+  page.on('dialog', d => d.accept()); await page.locator('#reset').click();
+  assert.equal(await page.locator('#weekDays .done').count(), 0);
+  assert.equal(await page.locator('#solved').innerText(), '0');
+  assert.deepEqual(errors, []);
+  if (process.env.PREVIEW_PATH) await page.screenshot({ path: process.env.PREVIEW_PATH, fullPage: true });
+  console.log('PASS: reversible CSS 3D scroll; motion preference; direct study navigation; daily history; quiz, challenge score, review, PNG, persistence, links, topic, mobile, reset.');
+  await browser.close();
+})().catch(e => { console.error(e); process.exitCode = 1; });
