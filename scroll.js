@@ -31,7 +31,7 @@ addEventListener('resize', requestScene, { passive: true });
 document.addEventListener('visibilitychange', requestScene);
 setMotion(motionOff);
 function openStudy(kind) {
-  begin(kind);
+  begin(kind,false,false);
   document.getElementById('study').scrollIntoView({ behavior: motionOff ? 'instant' : 'smooth', block: 'start' });
   document.getElementById('question').focus({ preventScroll: true });
 }
@@ -42,7 +42,7 @@ stats = function () {
   originalStats();
   const days = new Set(state.days);
   const complete = days.has(fmt.format(new Date()));
-  document.getElementById('todayStatus').textContent = complete ? '오늘의 공부 완료 · 내일도 만나멍' : '오늘의 공부 · 아직 한 문제 남았어요';
+  document.getElementById('todayStatus').textContent = complete ? '오늘 학습 완료' : '오늘의 목표 · 한 문제 풀기';
   document.getElementById('dailyTask').textContent = complete ? '✓ 오늘의 미션 완료! 문제를 한 개 이상 풀었어요.' : '오늘의 미션 · 정답과 관계없이 한 문제 풀기';
   const week = document.getElementById('weekDays');
   week.replaceChildren();
