@@ -1,54 +1,40 @@
-import json, os, uuid, sys
+import json, os, uuid, sys, sqlite3
+from datetime import datetime
 from pathlib import Path
-import psycopg
-from psycopg.types.json import Jsonb
-from psycopg import sql
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, FileResponse
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel, Field
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 root=Path(__file__).resolve().parent
-private=root.parent/'.pg-local'
-remote=os.getenv('DATABASE_URL')
+data_dir=Path(os.getenv('DATA_DIR',str(root/'data')))
+data_dir.mkdir(parents=True,exist_ok=True)
+db_path=data_dir/'godsaengmung.sqlite3'
 hostname=os.getenv('RENDER_EXTERNAL_HOSTNAME') or os.getenv('APP_HOST')
-if remote and not hostname:
-    raise RuntimeError('APP_HOST required for external database mode')
-def connect(db='godsaengmung',admin=False):
-    if remote:
-        return psycopg.connect(remote,connect_timeout=8)
-    user='mung_owner' if admin else 'mung_web'
-    password=(private/('password' if admin else 'web-password')).read_text().strip()
-    return psycopg.connect(host='127.0.0.1',port=55433,dbname=db,user=user,password=password,connect_timeout=4)
+def connect():
+    c=sqlite3.connect(db_path,timeout=15)
+    c.row_factory=sqlite3.Row
+    c.execute('PRAGMA foreign_keys=ON')
+    c.execute('PRAGMA busy_timeout=15000')
+    return c
 
 def setup():
-    if remote:
-        seed()
-        return
-    import secrets
-    path=private/'web-password'
-    if not path.exists(): path.write_text(secrets.token_urlsafe(32))
-    with connect('postgres',True) as c:
-        c.autocommit=True
-        if not c.execute("SELECT 1 FROM pg_database WHERE datname='godsaengmung'").fetchone():
-            c.execute('CREATE DATABASE godsaengmung')
-        if not c.execute("SELECT 1 FROM pg_roles WHERE rolname='mung_web'").fetchone():
-            c.execute(sql.SQL('CREATE ROLE mung_web LOGIN PASSWORD {}').format(sql.Literal(path.read_text())))
-    seed()
-
-def seed():
-    with connect(admin=True) as c:
-        c.execute((root/'schema.sql').read_text('utf8'))
+    with connect() as c:
+        c.executescript((root/'schema.sql').read_text('utf8'))
         for i,q in enumerate(json.loads((root/'questions.json').read_text('utf8'))):
-            c.execute('INSERT INTO questions VALUES (%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT(id) DO NOTHING',
-               (i,q['topic'],q['q'],Jsonb(q['options']),q['answer'],q['explain'],q['take'],q.get('date')))
-        if not remote:
-            c.execute('GRANT SELECT ON questions TO mung_web; GRANT SELECT,INSERT ON learners TO mung_web; GRANT SELECT,INSERT,DELETE ON attempts TO mung_web; GRANT SELECT,INSERT,UPDATE,DELETE ON progress TO mung_web')
-        print(c.execute('SELECT topic,count(*) FROM questions GROUP BY topic').fetchall())
+            c.execute('INSERT OR IGNORE INTO questions(id,topic,prompt,options,answer,explanation,takeaway,daily_date) VALUES(?,?,?,?,?,?,?,?)',
+              (i,q['topic'],q['q'],json.dumps(q['options'],ensure_ascii=False),q['answer'],q['explain'],q['take'],q.get('date')))
+        count=c.execute('SELECT count(*) FROM questions').fetchone()[0]
+        if count!=19: raise RuntimeError(f'Expected 19 questions, found {count}')
 
 app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
-app.add_middleware(TrustedHostMiddleware,allowed_hosts=[hostname,'127.0.0.1','localhost'] if remote else ['127.0.0.1','localhost','testserver'])
+app.add_middleware(TrustedHostMiddleware,allowed_hosts=[hostname,'127.0.0.1','localhost','testserver'] if hostname else ['127.0.0.1','localhost','testserver'])
+@app.on_event('startup')
+def initialize_database():
+    setup()
+
 @app.get('/health')
 def health():
     with connect() as c:
@@ -65,8 +51,8 @@ def home(req:Request):
         data=[]
         for i,t,q,o,a,e,k,d in rows:
             if i!=len(data):raise HTTPException(503,'Question ID gap')
-            data.append(dict(topic=t,q=q,options=o,answer=a,explain=e,take=k,date=str(d) if d else None))
-        saved=c.execute('SELECT snapshot FROM progress WHERE learner_id=%s',(uid,)).fetchone()
+            data.append(dict(topic=t,q=q,options=json.loads(o),answer=a,explain=e,take=k,date=str(d) if d else None))
+        saved=c.execute('SELECT snapshot FROM progress WHERE learner_id=?',(str(uid),)).fetchone()
     h=(root/'index.html').read_text('utf8')
     start=h.index('const questions=')
     end=h.index('const $=',start)
@@ -75,7 +61,7 @@ def home(req:Request):
     h=h.replace("if(mode==='challenge')render();",('state='+safe(saved[0])+';' if saved else '')+"if(mode==='challenge')render();")
     h=h.replace('</body>','<script src="/sync.js"></script></body>')
     r=HTMLResponse(h,headers={'Cache-Control':'no-store'})
-    r.set_cookie('mung_id',str(uid),httponly=True,samesite='strict',secure=bool(remote),max_age=31536000)
+    r.set_cookie('mung_id',str(uid),httponly=True,samesite='strict',secure=bool(hostname),max_age=31536000)
     return r
 
 @app.get('/{asset}')
@@ -91,34 +77,37 @@ class Attempt(BaseModel):
 
 @app.post('/api/answer')
 def answer(req:Request,a:Attempt|None=None):
-    origin='https://'+hostname if remote else str(req.base_url).rstrip('/')
+    origin='https://'+hostname if hostname else str(req.base_url).rstrip('/')
     if req.headers.get('origin')!=origin or not req.cookies.get('mung_id'):
         raise HTTPException(403)
     uid=identity(req)
     with connect() as c:
-        c.execute('INSERT INTO learners VALUES (%s) ON CONFLICT DO NOTHING',(uid,))
-        c.execute('SELECT pg_advisory_xact_lock(%s)',(uid.int % (2**63),))
+        c.execute('INSERT OR IGNORE INTO learners(id) VALUES(?)',(str(uid),))
         if a is None:
             if req.headers.get('x-reset')!='yes':raise HTTPException(400)
-            c.execute('DELETE FROM attempts WHERE learner_id=%s',(uid,))
-            c.execute('DELETE FROM progress WHERE learner_id=%s',(uid,))
+            c.execute('DELETE FROM attempts WHERE learner_id=?',(str(uid),))
+            c.execute('DELETE FROM progress WHERE learner_id=?',(str(uid),))
             return {'reset':True}
-        row=c.execute('SELECT answer,jsonb_array_length(options) FROM questions WHERE id=%s',(a.questionId,)).fetchone()
-        if not row or a.choice>=row[1]:raise HTTPException(422)
-        correct=row[0]==a.choice
-        day=c.execute("""INSERT INTO attempts(id,learner_id,question_id,choice,correct,mode) VALUES(%s,%s,%s,%s,%s,%s)
-          ON CONFLICT DO NOTHING RETURNING (answered_at AT TIME ZONE 'Asia/Seoul')::date""",(a.id,uid,a.questionId,a.choice,correct,a.mode)).fetchone()
-        if day:
-            old=c.execute('SELECT snapshot FROM progress WHERE learner_id=%s',(uid,)).fetchone()
-            s=old[0] if old else {'answers':{},'days':[]}
-            v=s['answers'].setdefault(str(a.questionId),{'choice':a.choice,'wrong':not correct})
-            if not correct or a.mode=='wrong':v['wrong']=not correct
-            s['days']=sorted(set(s['days']+[str(day[0])]))
-            c.execute('INSERT INTO progress(learner_id,snapshot) VALUES (%s,%s) ON CONFLICT(learner_id) DO UPDATE SET snapshot=excluded.snapshot,updated_at=now()',(uid,Jsonb(s)))
+        row=c.execute('SELECT answer,json_array_length(options) AS n FROM questions WHERE id=?',(a.questionId,)).fetchone()
+        if not row or a.choice>=row['n']:raise HTTPException(422)
+        correct=row['answer']==a.choice
+        try:
+            c.execute('INSERT INTO attempts(id,learner_id,question_id,choice,correct,mode) VALUES(?,?,?,?,?,?)',
+              (str(a.id),str(uid),a.questionId,a.choice,int(correct),a.mode))
+        except sqlite3.IntegrityError:
+            return {'correct':correct}
+        old=c.execute('SELECT snapshot FROM progress WHERE learner_id=?',(str(uid),)).fetchone()
+        state=json.loads(old['snapshot']) if old else {'answers':{},'days':[]}
+        v=state['answers'].setdefault(str(a.questionId),{'choice':a.choice,'wrong':not correct})
+        if not correct or a.mode=='wrong':v['wrong']=not correct
+        day=datetime.now(ZoneInfo('Asia/Seoul')).date().isoformat()
+        state['days']=sorted(set(state['days']+[day]))
+        c.execute('INSERT INTO progress(learner_id,snapshot,updated_at) VALUES(?,?,CURRENT_TIMESTAMP) ON CONFLICT(learner_id) DO UPDATE SET snapshot=excluded.snapshot,updated_at=excluded.updated_at',
+          (str(uid),json.dumps(state,ensure_ascii=False)))
         return {'correct':correct}
 
 if __name__=='__main__':
     setup()
     if '--setup' not in sys.argv:
         import uvicorn
-        uvicorn.run(app,host='0.0.0.0' if remote else '127.0.0.1',port=int(os.getenv('PORT','8765')))
+        uvicorn.run(app,host='0.0.0.0' if hostname else '127.0.0.1',port=int(os.getenv('PORT','8765')))

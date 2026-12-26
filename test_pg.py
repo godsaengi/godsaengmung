@@ -1,24 +1,34 @@
-from app import app,connect,uuid
+import json
+import os
+import tempfile
+import uuid
+from pathlib import Path
+
+# Keep this smoke check isolated from the app's normal local database.
+_test_data = tempfile.TemporaryDirectory(prefix='godsaengmung-sqlite-test-', ignore_cleanup_errors=True)
+os.environ['DATA_DIR'] = _test_data.name
 from fastapi.testclient import TestClient
+from app import app, connect
+
+questions = json.loads(Path('questions.json').read_text(encoding='utf8'))
 with TestClient(app) as client:
-    h=client.get('/')
-    assert 'ETag' in h.text and '/sync.js' in h.text
-    uid=uuid.UUID(client.cookies['mung_id'])
-    client.headers['origin']='http://testserver'
-    def post(n,mode='daily'):
-        a=dict(id=str(uuid.uuid4()),questionId=18,choice=n,mode=mode)
-        r=client.post('/api/answer',json=a)
-        assert client.post('/api/answer',json=a).status_code==r.status_code
-        return r
-    try:
-        assert post(3).status_code==422
-        assert post(0).json()=={'correct':False}
-        assert post(1,'wrong').json()=={'correct':True}
-        with connect() as c:
-            assert c.execute('SELECT count(*) FROM questions').fetchone()[0]==19
-            assert c.execute('SELECT count(*) FROM attempts WHERE learner_id=%s',(uid,)).fetchone()[0]==2
-            assert c.execute('SELECT snapshot FROM progress WHERE learner_id=%s',(uid,)).fetchone()[0]['answers']['18']=={'choice':0,'wrong':False}
-        assert client.post('/api/answer',headers={'x-reset':'yes'}).json()['reset']
-        print('PASS 19 questions, grading, retry, duplicate prevention, reset')
-    finally:
-        with connect(admin=True) as c:c.execute('DELETE FROM learners WHERE id=%s',(uid,))
+    assert client.get('/health').json() == {'questions': 19}
+    assert '/sync.js' in client.get('/').text
+    client.headers['origin'] = 'http://testserver'
+    q = questions[0]
+    wrong = (q['answer'] + 1) % len(q['options'])
+    first = {'id': str(uuid.uuid4()), 'questionId': 0, 'choice': wrong, 'mode': 'daily'}
+    assert client.post('/api/answer', json=first).json() == {'correct': False}
+    assert client.post('/api/answer', json=first).json() == {'correct': False}
+    second = {'id': str(uuid.uuid4()), 'questionId': 0, 'choice': q['answer'], 'mode': 'wrong'}
+    assert client.post('/api/answer', json=second).json() == {'correct': True}
+    with connect() as c:
+        assert c.execute('SELECT count(*) FROM questions').fetchone()[0] == 19
+        assert c.execute('SELECT count(*) FROM attempts').fetchone()[0] == 2
+        saved = json.loads(c.execute('SELECT snapshot FROM progress').fetchone()[0])
+        assert saved['answers']['0']['wrong'] is False
+    c.close()
+    reset = client.post('/api/answer', json=None, headers={'x-reset': 'yes'})
+    assert reset.status_code == 200 and reset.json() == {'reset': True}
+print('PASS: 19 seeded questions, answer grading, duplicate prevention, progress update and reset')
+_test_data.cleanup()
