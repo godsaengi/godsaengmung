@@ -16,7 +16,37 @@ const root = path.resolve(__dirname);
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   page.setDefaultTimeout(6000);
   await page.goto('https://quiz.test/');
-  assert.equal(await page.locator('.face').count(), 6);
+  assert.equal(await page.locator('#scene .face').count(), 6);
+  async function checkRoute(width, height) {
+    await page.setViewportSize({width, height});
+    const sample = top => page.evaluate(async y => {
+      scrollTo({top:y,behavior:'instant'});
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const route = document.querySelector('.scroll-route');
+      return {
+        progress: parseFloat(route.style.getPropertyValue('--route')),
+        rotation: getComputedStyle(document.querySelector('.finale-art .trail-model')).transform,
+        tilt: getComputedStyle(document.querySelector('.sidebar > section:nth-child(2)')).transform,
+        overflow: document.documentElement.scrollWidth > innerWidth,
+        bottom: document.querySelector('footer').getBoundingClientRect().bottom
+      };
+    }, top);
+    const entry = await page.locator('.sidebar > section:nth-child(2)').evaluate(el => el.offsetTop - innerHeight * .82);
+    const mid = await sample(entry);
+    assert.notEqual(mid.tilt,'none');
+    const later = await sample(entry + height * .36);
+    assert.equal(later.tilt,'none');
+    const bottom = await sample(99999);
+    const back = await sample(await page.evaluate(() => scrollY - 100));
+    assert.equal(bottom.progress,100);
+    assert.ok(mid.progress < later.progress && later.progress < back.progress && back.progress < 100);
+    assert.notEqual(back.rotation,bottom.rotation);
+    assert.ok(Math.abs(bottom.bottom-height) <= 1);
+    assert.ok([mid,later,bottom,back].every(x => !x.overflow));
+    await page.locator('.finale a').press('Enter');
+    await page.waitForFunction(() => scrollY === 0);
+  }
+  for (const width of [320,390,768,1280]) await checkRoute(width,900);
   assert.equal(await page.locator('#weekDays .day').count(), 7);
   await page.evaluate(() => scrollTo({ top: 500, behavior: 'instant' }));
   await page.waitForFunction(() => parseFloat(document.getElementById('scene').style.getPropertyValue('--turn')) > 0);
@@ -82,6 +112,8 @@ const root = path.resolve(__dirname);
   assert.match(await page.evaluate(() => window.copied), /https:\/\/quiz.test\/\?q=\d+/);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.waitForFunction(() => document.documentElement.classList.contains('motion-off'));
+  assert.equal(await page.locator('.scroll-route').isVisible(),false);
+  assert.equal(await page.locator('.sidebar > section[style*="transform"]').count(),0);
   const toggle = page.locator('#motionToggle');
   await page.waitForFunction(() => document.getElementById('motionToggle').title.includes('시스템'));
   await page.setViewportSize({width:320,height:844});

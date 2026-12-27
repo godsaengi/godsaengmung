@@ -16,12 +16,50 @@ caption.className = 'stage-label';
 caption.setAttribute('aria-hidden', 'true');
 hero.append(caption);
 const stages = ['01  /  오늘의 한 문제', '02  /  10문제 챌린지', '03  /  오답 복습', '04  /  학습 기록'];
+// Use independent scales: the intro, each card, and the full document.
+const routeBar = document.createElement('div');
+routeBar.className = 'scroll-route wrap';
+routeBar.setAttribute('aria-hidden', 'true');
+document.querySelector('.site-header').append(routeBar);
+const finale = document.querySelector('.finale-art');
+for (const host of [routeBar, finale]) {
+  const model = scene.querySelector('.cube').cloneNode(true);
+  model.className = 'trail-model';
+  host.append(model);
+}
+const cards = [...document.querySelectorAll('#study > .panel, .sidebar > section, #records')];
+const clampUnit = n => Math.max(0, Math.min(1, n));
+function paintRoute() {
+  const height = document.documentElement.clientHeight;
+  const range = Math.max(1, document.documentElement.scrollHeight - height);
+  const y = window.scrollY;
+  const fraction = clampUnit(y / range);
+  const end = clampUnit(1 - (range - y) / Math.min(530, height * .8));
+  // Read layout before writing transforms. Transformed bounds would feed back into the tilt.
+  const positions = cards.map(card => card.offsetTop - y);
+  // Let tall explanations scroll up until the last action fits below the header.
+  const pinTop = Math.min(94, height - cards[0].offsetHeight - 18);
+  cards[0].style.setProperty('--pin-top', pinTop + 'px');
+  routeBar.style.setProperty('--route', (fraction * 100) + '%');
+  routeBar.style.setProperty('--spin', (fraction * 1440) + 'deg');
+  finale.style.setProperty('--spin', ((end - 1) * 320) + 'deg');
+  finale.style.setProperty('--arrival', end);
+  cards.forEach((card, i) => {
+    const tilt = clampUnit((positions[i] / height - .66) / .34);
+    if (tilt > 0 && tilt < 1) {
+      card.style.transform = `perspective(950px) rotateX(${tilt * -28}deg) scale(${1 - .1 * tilt})`;
+    } else {
+      card.style.removeProperty('transform');
+    }
+  });
+}
 let stage = -1;
 let preview = false;
 let frame = 0;
 function paintScene() {
   frame = 0;
   if (motionOff || document.hidden) return;
+  paintRoute();
   const start = Math.min(track.offsetTop, parseFloat(getComputedStyle(hero).top));
   const distance = track.offsetHeight - hero.offsetHeight || hero.offsetHeight;
   const progress = Math.max(0, Math.min(1, (start - track.getBoundingClientRect().top) / distance));
@@ -46,7 +84,8 @@ function setMotion() {
   motionButton.setAttribute('aria-pressed', String(!off));
   motionButton.setAttribute('aria-label', '3D 스크롤');
   motionButton.textContent = off ? '3D 켜기' : '3D 끄기';
-  motionButton.title = motionPreference.matches ? '시스템 동작 줄이기 적용 중 · 이 페이지에서만 전환' : '스크롤에 따라 큐브 회전';
+  motionButton.title = motionPreference.matches ? '시스템 동작 줄이기 적용 중 · 이 페이지에서만 전환' : '페이지 끝까지 큐브 회전과 카드 효과 전환';
+  if (off) for (const card of cards) card.style.removeProperty('transform');
   if (off && frame) { cancelAnimationFrame(frame); frame = 0; }
   requestScene();
 }
@@ -62,6 +101,12 @@ motionPreference.addEventListener('change', () => { preview = false; setMotion()
 addEventListener('scroll', requestScene, { passive: true });
 addEventListener('resize', requestScene, { passive: true });
 document.addEventListener('visibilitychange', requestScene);
+// Explanations, saved attempts and text wrapping can change the scroll range.
+if ('ResizeObserver' in window) {
+  const sizes = new ResizeObserver(requestScene);
+  sizes.observe(document.body);
+  sizes.observe(cards[0]);
+}
 setMotion();
 function openStudy(kind) {
   begin(kind,false,false);
