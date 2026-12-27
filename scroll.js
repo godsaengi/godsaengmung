@@ -1,8 +1,9 @@
 'use strict';
 // Scroll changes only decoration; quiz state and controls remain ordinary HTML.
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
-let motionOff = motionPreference.matches;
-try { motionOff ||= localStorage.getItem('godsaengmung-motion') === 'off'; } catch {}
+let userMotionOff = false;
+try { userMotionOff = localStorage.getItem('godsaengmung-motion') === 'off'; } catch {}
+let motionOff = userMotionOff || motionPreference.matches;
 const scene = document.getElementById('scene');
 const motionButton = document.getElementById('motionToggle');
 let frame = 0;
@@ -16,20 +17,22 @@ function paintScene() {
   scene.style.setProperty('--lift', `${-progress * 28}px`);
 }
 function requestScene() { if (!frame && !motionOff) frame = requestAnimationFrame(paintScene); }
-function setMotion(off) {
+function setMotion() {
+  const off = userMotionOff || motionPreference.matches;
   motionOff = off;
   document.documentElement.classList.toggle('motion-off', off);
   motionButton.setAttribute('aria-pressed', String(off));
-  motionButton.textContent = off ? '모션 꺼짐' : '모션 켜짐';
+  motionButton.disabled = motionPreference.matches;
+  motionButton.textContent = motionPreference.matches ? '모션 꺼짐 · 시스템 설정' : off ? '모션 꺼짐' : '모션 켜짐';
   if (off && frame) { cancelAnimationFrame(frame); frame = 0; }
   requestScene();
 }
-motionButton.onclick = () => { setMotion(!motionOff); try { localStorage.setItem('godsaengmung-motion', motionOff ? 'off' : 'on'); } catch {} };
-motionPreference.addEventListener('change', event => setMotion(event.matches));
+motionButton.onclick = () => { userMotionOff = !userMotionOff; setMotion(); try { localStorage.setItem('godsaengmung-motion', userMotionOff ? 'off' : 'on'); } catch {} };
+motionPreference.addEventListener('change', setMotion);
 addEventListener('scroll', requestScene, { passive: true });
 addEventListener('resize', requestScene, { passive: true });
 document.addEventListener('visibilitychange', requestScene);
-setMotion(motionOff);
+setMotion();
 function openStudy(kind) {
   begin(kind,false,false);
   document.getElementById('study').scrollIntoView({ behavior: motionOff ? 'instant' : 'smooth', block: 'start' });
