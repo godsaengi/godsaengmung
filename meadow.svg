@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 250" preserveAspectRatio="none">
+<defs>
+ <linearGradient id="sky" x2="1" y2=".3"><stop stop-color="#e0f7e7"/><stop offset="1" stop-color="#aaeadf"/></linearGradient>
+ <linearGradient id="grass" x2=".9" y2=".4"><stop stop-color="#d6ef92"/><stop offset="1" stop-color="#8ad286"/></linearGradient>
+ <path id="cloud" d="M0 28q0-12 15-12Q26-12 49 7Q70 0 77 20q16-3 16 8Z" fill="#fff" opacity=".8"/>
+ <path id="pine" d="M-3 0v-13h-18l12-19h-8l12-20h-6L0-73l11 21H5l12 20H9l12 19H3V0Z"/>
+ <g id="flower" fill="#fffdf1"><circle cy="-4" r="3.5"/><circle cx="4" r="3.5"/><circle cy="4" r="3.5"/><circle cx="-4" r="3.5"/><circle fill="#ffb84f" r="2.8"/></g>
+</defs>
+<path fill="url(#sky)" d="M0 0h800v250H0z"/>
+<circle cx="702" cy="57" r="43" fill="#fff6ab"/><circle cx="702" cy="57" r="53" fill="#fff6ab" opacity=".22"/>
+<use href="#cloud" transform="translate(398 49) scale(.92)"/><use href="#cloud" transform="translate(722 64) scale(1.15)"/><use href="#cloud" transform="translate(291 111) scale(.52)"/>
+<path fill="#8dd8bf" d="M190 250Q375 178 447 116Q494 80 570 161Q611 200 716 128Q755 104 800 108V250Z"/>
+<path fill="#63bea0" d="M270 250Q410 166 541 174Q655 163 800 115V250Z"/>
+<g fill="#429c76"><use href="#pine" transform="translate(763 182) scale(1.13)"/><use href="#pine" transform="translate(724 179) scale(.72)"/><use href="#pine" transform="translate(431 206) scale(.96)"/><use href="#pine" transform="translate(391 219) scale(.68)"/></g>
+<path fill="url(#grass)" d="M0 222Q161 193 307 217Q503 244 603 196Q709 154 800 172V250H0Z"/>
+<path fill="#6ab875" d="M500 250Q715 191 800 204V250Z"/>
+<path fill="#b2de84" d="M0 235Q74 206 220 250H0Z"/>
+<path fill="#fff0b5" d="M381 250Q408 235 534 218Q607 205 570 202Q699 203 569 223Q522 229 493 250Z"/>
+<ellipse cx="602" cy="204" rx="89" ry="10" fill="#36845c" opacity=".28"/>
+<use href="#flower" transform="translate(350 228)"/><use href="#flower" transform="translate(327 237) scale(.63)"/><use href="#flower" transform="translate(729 223) scale(1.2)"/><use href="#flower" transform="translate(752 231) scale(.75)"/>
+<path stroke="#f9ffef" stroke-width="4" stroke-linecap="round" d="M482 93h15m-7.5-8v16m193-4h12m-6-6v12M515 44h8m-4-4v8"/>
+</svg>

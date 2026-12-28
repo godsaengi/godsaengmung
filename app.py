@@ -68,7 +68,7 @@ def home(req:Request):
 
 @app.get('/{asset}')
 def asset(asset:str):
-    if asset not in ('scroll.js','scroll.css','sync.js'):raise HTTPException(404)
+    if asset not in ('scroll.js','scroll.css','sync.js','meadow.svg','manifest.webmanifest','install.js','mung-192.png','mung-512.png'):raise HTTPException(404)
     return FileResponse(root/asset)
 
 class Attempt(BaseModel):

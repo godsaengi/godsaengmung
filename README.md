@@ -9,8 +9,17 @@
 - 스크롤 위치에 따라 앞뒤로 회전하는 CSS 3D 큐브
 - 운영체제 동작 줄이기 설정과 수동 동작 끄기, 모바일·키보드 지원
 
+## 앱으로 사용하기
+
+[갓생멍](https://godsaengi.github.io/godsaengmung/)에서 오늘, 챌린지, 오답노트, 기록 탭을 이용합니다. 기록을 보고 같은 탭으로 돌아오면 진행 중인 문제를 이어서 풀 수 있습니다.
+
+- Android에서는 Chrome의 설치 버튼이나 홈 화면에 추가 메뉴를 사용합니다.
+- iPhone에서는 Safari 공유 메뉴에서 홈 화면에 추가를 선택합니다.
+- 정적 사이트는 최초 온라인 접속 후 서비스 워커가 준비되면 오프라인으로도 퀴즈를 열 수 있습니다. 학습 기록은 해당 브라우저에 저장되며 기기 간에 자동으로 동기화되지 않습니다.
+
 ## 브라우저에서 실행
-`index.html`, `scroll.css`, `scroll.js`를 같은 폴더에 두고 index.html을 엽니다. 학습 기록은 브라우저에 저장됩니다. 공유 링크는 공개 HTTP(S) 배포 주소에서 사용할 수 있습니다.
+
+저장소 루트에서 `python -m http.server 8080 --bind 127.0.0.1`을 실행하고 `http://127.0.0.1:8080/`에서 확인합니다. 정적 배포에는 index.html, scroll.css, scroll.js, install.js, sw.js, manifest.webmanifest, meadow.svg와 두 mung PNG 아이콘이 필요합니다. 오프라인 파일을 변경하면 sw.js의 캐시 버전도 올려 주세요. SQLite 버전은 개인화된 응답을 오프라인 캐시에 저장하지 않습니다.
 
 GitHub Pages를 사용하려면 저장소 Settings → Pages에서 `main` / `(root)`를 선택합니다. 저장소 업로드만으로 Pages 배포가 완료되는 것은 아닙니다.
 

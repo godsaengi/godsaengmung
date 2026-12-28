@@ -9,8 +9,8 @@ const root = path.resolve(__dirname);
   const context = await browser.newContext({ acceptDownloads: true });
   await context.route('https://quiz.test/**', route => {
     const name = new URL(route.request().url()).pathname.slice(1) || 'index.html';
-    if (!['index.html', 'scroll.js', 'scroll.css'].includes(name)) return route.abort();
-    return route.fulfill({ contentType: name.endsWith('.css') ? 'text/css' : name.endsWith('.js') ? 'text/javascript' : 'text/html', body: fs.readFileSync(path.join(root, name)) });
+    if (!['index.html', 'scroll.js', 'scroll.css', 'install.js', 'manifest.webmanifest', 'meadow.svg', 'mung-192.png', 'mung-512.png'].includes(name)) return route.abort();
+    return route.fulfill({ contentType: name.endsWith('.webmanifest') ? 'application/manifest+json' : name.endsWith('.svg') ? 'image/svg+xml' : name.endsWith('.png') ? 'image/png' : name.endsWith('.css') ? 'text/css' : name.endsWith('.js') ? 'text/javascript' : 'text/html', body: fs.readFileSync(path.join(root, name)) });
   });
   const page = await context.newPage({ viewport: { width: 1280, height: 900 } });
   const errors = []; page.on('pageerror', e => errors.push(e.message));
@@ -26,12 +26,12 @@ const root = path.resolve(__dirname);
       return {
         progress: parseFloat(route.style.getPropertyValue('--route')),
         rotation: getComputedStyle(document.querySelector('.finale-art .trail-model')).transform,
-        tilt: getComputedStyle(document.querySelector('.sidebar > section:nth-child(2)')).transform,
+        tilt: getComputedStyle(document.querySelector('#recent')).transform,
         overflow: document.documentElement.scrollWidth > innerWidth,
         bottom: document.querySelector('footer').getBoundingClientRect().bottom
       };
     }, top);
-    const entry = await page.locator('.sidebar > section:nth-child(2)').evaluate(el => el.offsetTop - innerHeight * .82);
+    const entry = await page.locator('#recent').evaluate(el => el.offsetTop - innerHeight * .82);
     const mid = await sample(entry);
     assert.notEqual(mid.tilt,'none');
     const later = await sample(entry + height * .36);
@@ -58,6 +58,14 @@ const root = path.resolve(__dirname);
   assert.equal(await page.locator('#motionToggle').getAttribute('aria-pressed'), 'false');
   await page.locator('#free').click();
   const ids = await page.evaluate(() => queue);
+  await page.locator('#historyTab').click();
+  await page.locator('#free').click();
+  assert.deepEqual(await page.evaluate(() => queue), ids, 'Returning from records resumes the challenge');
+  await page.locator('#install').click();
+  await page.locator('#installDialog').waitFor({state:'visible'});
+  await page.keyboard.press('1');
+  assert.equal(await page.evaluate(() => selection), null);
+  await page.keyboard.press('Escape');
   assert.equal(new Set(ids).size, 10);
   for (let n = 0; n < 10; n++) {
     const answer = await page.evaluate(() => current().answer);
@@ -94,6 +102,7 @@ const root = path.resolve(__dirname);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'No horizontal overflow at ' + width);
   }
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('#subjects summary').click();
   await page.locator('#filter').selectOption({ index: 2 }); await page.locator('#startTopic').click();
   assert.equal(await page.evaluate(() => queue.length), 6);
   await page.evaluate(() => {
@@ -125,7 +134,7 @@ const root = path.resolve(__dirname);
   await page.evaluate(() => scrollTo({top:260,behavior:'instant'}));
   await page.waitForFunction(() => parseFloat(scene.style.getPropertyValue('--turn')) > 90);
   assert.notEqual(initial, await page.locator('.cube').evaluate(e => getComputedStyle(e).transform));
-  assert.ok(await page.locator('#intro').evaluate(e => e.getBoundingClientRect().top >= 0));
+  assert.ok(await page.locator('#appNav').evaluate(e => e.getBoundingClientRect().bottom <= innerHeight));
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   await page.reload();
   assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
@@ -138,6 +147,8 @@ const root = path.resolve(__dirname);
   const staticCube = await page.locator('.cube').evaluate(e => getComputedStyle(e).transform);
   await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
   assert.equal(await page.locator('.cube').evaluate(e => getComputedStyle(e).transform), staticCube);
+  assert.equal(await page.locator('#subjects details').evaluate(el => el.open), false);
+  await page.locator('#subjects summary').press('Enter');
   for (const selector of ['#daily', '#free', '#wrong', '#filter', '#startTopic', '#challengeShare', '#records']) {
     await page.locator(selector).scrollIntoViewIfNeeded();
     assert.equal(await page.locator(selector).isVisible(), true, selector + ' remains available with reduced motion');

@@ -7,15 +7,6 @@ let motionOff = userMotionOff || motionPreference.matches;
 const scene = document.getElementById('scene');
 const motionButton = document.getElementById('motionToggle');
 const hero = document.getElementById('intro');
-const track = document.createElement('div');
-track.className = 'journey';
-hero.before(track);
-track.append(hero);
-const caption = document.createElement('div');
-caption.className = 'stage-label';
-caption.setAttribute('aria-hidden', 'true');
-hero.append(caption);
-const stages = ['01  /  오늘의 한 문제', '02  /  10문제 챌린지', '03  /  오답 복습', '04  /  학습 기록'];
 // Use independent scales: the intro, each card, and the full document.
 const routeBar = document.createElement('div');
 routeBar.className = 'scroll-route wrap';
@@ -27,7 +18,7 @@ for (const host of [routeBar, finale]) {
   model.className = 'trail-model';
   host.append(model);
 }
-const cards = [...document.querySelectorAll('#study > .panel, .sidebar > section, #records')];
+const cards = [...document.querySelectorAll('#quizPanel, .sidebar > section')];
 const clampUnit = n => Math.max(0, Math.min(1, n));
 function paintRoute() {
   const height = document.documentElement.clientHeight;
@@ -53,27 +44,18 @@ function paintRoute() {
     }
   });
 }
-let stage = -1;
 let preview = false;
 let frame = 0;
 function paintScene() {
   frame = 0;
   if (motionOff || document.hidden) return;
   paintRoute();
-  const start = Math.min(track.offsetTop, parseFloat(getComputedStyle(hero).top));
-  const distance = track.offsetHeight - hero.offsetHeight || hero.offsetHeight;
-  const progress = Math.max(0, Math.min(1, (start - track.getBoundingClientRect().top) / distance));
+  const progress = clampUnit(scrollY / (hero.offsetTop + hero.offsetHeight));
   const arc = Math.sin(progress * Math.PI);
   scene.style.setProperty('--turn', `${progress * 360}deg`);
   scene.style.setProperty('--lean', `${Math.sin(progress * 2 * Math.PI) * 22}deg`);
   scene.style.setProperty('--lift', `${-arc * 16}px`);
   scene.style.setProperty('--zoom', 1 + arc * .22);
-  hero.style.setProperty('--travel', `${progress * 100}%`);
-  const next = Math.min(3, Math.floor(progress * 4));
-  if (stage !== next) {
-    stage = next;
-    caption.textContent = stages[stage] + '   ↓';
-  }
 }
 function requestScene() { if (!frame && !motionOff) frame = requestAnimationFrame(paintScene); }
 function setMotion() {
@@ -83,8 +65,8 @@ function setMotion() {
   document.documentElement.classList.toggle('journey-on', !off);
   motionButton.setAttribute('aria-pressed', String(!off));
   motionButton.setAttribute('aria-label', '3D 스크롤');
-  motionButton.textContent = off ? '3D 켜기' : '3D 끄기';
-  motionButton.title = motionPreference.matches ? '시스템 동작 줄이기 적용 중 · 이 페이지에서만 전환' : '페이지 끝까지 큐브 회전과 카드 효과 전환';
+  motionButton.querySelector('span').textContent = off ? '3D 켜기' : '3D 켜짐';
+  motionButton.title = (motionPreference.matches ? '시스템 동작 줄이기 · ' : '') + (off ? '3D 스크롤 켜기' : '3D 스크롤 끄기');
   if (off) for (const card of cards) card.style.removeProperty('transform');
   if (off && frame) { cancelAnimationFrame(frame); frame = 0; }
   requestScene();
@@ -108,19 +90,67 @@ if ('ResizeObserver' in window) {
   sizes.observe(cards[0]);
 }
 setMotion();
-function openStudy(kind) {
-  begin(kind,false,false);
-  document.getElementById('study').scrollIntoView({ behavior: motionOff ? 'instant' : 'smooth', block: 'start' });
-  document.getElementById('question').focus({ preventScroll: true });
+const summary = $('summary');
+const historyTab = $('historyTab');
+const appNav = $('appNav');
+function markTab(records) {
+  for(const tab of appNav.children) {
+    const active = records ? tab === historyTab : tab.id === (mode === 'challenge' ? 'daily' : mode);
+    tab.classList.toggle('active', active);
+    tab.setAttribute('aria-pressed', String(active));
+  }
 }
-for (const button of document.querySelectorAll('[data-study]')) button.onclick = () => openStudy(button.dataset.study);
+function showRecords() {
+  atRecords = true;
+  markTab(true);
+  summary.focus({preventScroll:true});
+  summary.scrollIntoView({block:'start'});
+}
+historyTab.onclick = $('streakPill').onclick = showRecords;
+$('quickShare').onclick = shareChallenge;
+for(const id of ['daily','free','wrong']){
+  $(id).onclick = () => {
+    if (id === 'wrong' && !questions.some((_,i)=>state.answers[i]?.wrong)) {
+      toast('복습할 오답이 없어요.');
+      return;
+    }
+    const resume = mode === id && today === fmt.format(Date.now()) && $('finish').classList.contains('hidden');
+    if (!resume) begin(id, false, false);
+    atRecords = false;
+    markTab(false);
+    window.scrollTo({top:0,behavior:'instant'});
+    $(selection === null ? 'question' : 'next').focus({preventScroll:true});
+    if (selection !== null) $('result').scrollIntoView({block:'nearest'});
+  };
+}
+const mobile = matchMedia('(max-width:850px)');
+let atRecords = false;
+function followScroll(){
+  const y = summary.getBoundingClientRect().top;
+  const now = mobile.matches ? y < innerHeight * .42 : scrollY > 0 && y <= 110 && y > -12;
+  if(atRecords !== now) { atRecords = now; markTab(now); }
+}
+addEventListener('scroll', followScroll, {passive:true});
+addEventListener('resize', followScroll);
 document.getElementById('question').tabIndex = -1;
 const originalStats = stats;
 stats = function () {
   originalStats();
   const days = new Set(state.days);
   const complete = days.has(fmt.format(new Date()));
-  document.getElementById('todayStatus').textContent = complete ? '오늘 학습 완료' : '오늘의 목표 · 한 문제 풀기';
+  $('dateLabel').textContent = new Intl.DateTimeFormat('ko-KR', {
+    month:'long', day:'numeric', weekday:'long', timeZone:'Asia/Seoul'
+  }).format(Date.now());
+  $('greeting').textContent = {daily:'오늘의 한 문제',free:queue.length+'문제 챌린지',wrong:'오답 복습',challenge:'친구의 도전장'}[mode];
+  hero.classList.toggle('complete',complete);
+  $('todayStatus').textContent = complete ? '오늘 학습 완료' : '하루 1분, CS 퀴즈';
+  $('streakTop').textContent = $('streak').textContent;
+  const count = questions.filter((_,i)=>state.answers[i]?.wrong).length;
+  $('wrongCount').hidden = !count;
+  $('wrongCount').textContent = count;
+  document.querySelector('.challenge-meter').hidden = queue.length === 1;
+  $('counter').hidden = queue.length > 1;
+  markTab(atRecords);
   document.getElementById('dailyTask').textContent = complete ? '✓ 오늘의 미션 완료! 문제를 한 개 이상 풀었어요.' : '오늘의 미션 · 정답과 관계없이 한 문제 풀기';
   const week = document.getElementById('weekDays');
   week.replaceChildren();
@@ -144,6 +174,6 @@ stats = function () {
 stats();
 // A shared question opens directly at the quiz, with no introduction to skip.
 if (mode === 'challenge') {
-  document.getElementById('study').scrollIntoView({ behavior: 'instant' });
+  $('quizPanel').scrollIntoView({ behavior: 'instant' });
   document.getElementById('question').focus({ preventScroll: true });
 }
