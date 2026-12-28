@@ -1,9 +1,9 @@
 // GitHub Pages only. Never store API responses or personalized pages.
 const prefix = 'godsaengmung-shell-';
-const cacheName = prefix + 'v1';
+const cacheName = prefix + 'v2';
 const root = new URL('./', self.location.href);
-const paths = ['./', 'scroll.css?v=app1', 'scroll.js?v=app1', 'install.js?v=app1',
-  'meadow.svg', 'manifest.webmanifest', 'mung-192.png', 'mung-512.png'];
+const paths = ['./', 'scroll.css?v=app2', 'scroll.js?v=app2', 'install.js?v=app1',
+  'puppy.js?v=1', 'meadow.svg', 'manifest.webmanifest', 'mung-192.png', 'mung-512.png'];
 const shell = new Map(paths.map(p => {
   const url = new URL(p, root);
   return [url.pathname, url.href];

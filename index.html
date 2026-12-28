@@ -11,7 +11,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./mung-192.png">
 <link rel="apple-touch-icon" href="./mung-192.png">
-<link rel="stylesheet" href="./scroll.css?v=app1">
+<link rel="stylesheet" href="./scroll.css?v=app2">
 <script defer src="./install.js?v=app1"></script>
 </head>
 <body id="page-start">
@@ -36,6 +36,10 @@
 <div class="welcome"><div class="date"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM3 10h18M8 3v4m8-4v4M8 15h1m5 0h1"/></svg><span id="dateLabel"></span></div>
 <h1 id="greeting">오늘의 한 문제</h1>
 <div class="hero-status"><span class="status-dot"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg></span><span id="todayStatus"></span></div></div>
+<button type="button" hidden id="puppyOpen" aria-haspopup="dialog" aria-label="갓생멍 3D로 돌려보기">
+<canvas width="300" height="300" aria-hidden="true"></canvas>
+<span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 17c-8-1-8-9 4-9s12 8 4 9M5 13l3 4-4 2M19 13l-3 4 4 2"/></svg>360°</span>
+</button>
 <div class="scene" id="scene" aria-hidden="true"><div class="cube"><div class="face front"><svg class="dog-face" viewBox="0 0 160 160"><path d="M35 55Q5 25 17 88L40 90M125 55Q155 25 143 88L120 90" fill="#ad8150"/><rect x="31" y="30" width="98" height="101" rx="40" fill="#fff4d5"/><ellipse cx="57" cy="77" rx="5" ry="7" fill="#2d3528"/><ellipse cx="103" cy="77" rx="5" ry="7" fill="#2d3528"/><ellipse cx="46" cy="93" rx="10" ry="5" fill="#e8b491"/><ellipse cx="114" cy="93" rx="10" ry="5" fill="#e8b491"/><path d="M72 88Q80 81 88 88Q85 98 80 98Q75 98 72 88" fill="#654b35"/><path d="M80 98v7m0 0q-9 8-14 0m14 0q9 8 14 0" fill="none" stroke="#654b35" stroke-width="3" stroke-linecap="round"/><path d="M42 124q38 18 76 0l-4 15q-34 14-68 0Z" fill="#335b44"/><path d="m93 137 19 18-25-7Z" fill="#335b44"/></svg></div><div class="face back">CS</div><div class="face left">{ }</div><div class="face right">01</div><div class="face top">🐾</div><div class="face bottom">✓</div></div></div>
 </section>
 <section class="panel" id="quizPanel" aria-label="컴공 문제 풀기">
@@ -63,6 +67,15 @@
 </main>
 <footer class="wrap"><span>© 갓생멍</span><a id="igHeader" target="_blank" rel="noopener noreferrer" href="https://www.instagram.com/godsaeng.dog.ai/">Instagram ↗</a><button id="reset" class="tiny">내 기록 초기화</button></footer>
 <div id="toast" class="hidden" role="status" aria-live="polite"></div>
+<dialog id="puppyDialog" aria-labelledby="puppyTitle">
+<form method="dialog"><button class="icon-btn" autofocus aria-label="닫기"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<h2 id="puppyTitle">갓생멍 만나기</h2>
+<p>좌우로 드래그해서 돌려봐!</p>
+<div class="model-view"><canvas width="620" height="620" role="img" aria-label="초록 스카프를 두르고 새싹을 단 강아지"></canvas></div>
+<div class="angle"><input type="range" aria-label="강아지 회전 각도" min="-180" max="180" value="-16" id="puppyAngle"><output for="puppyAngle">-16°</output></div>
+<div class="rotations"><button data-turn="-45" aria-label="왼쪽으로 45도 회전">↶ 45°</button><button data-turn="front">정면</button><button data-turn="45" aria-label="오른쪽으로 45도 회전">45° ↷</button></div>
+</dialog>
+<script defer src="./puppy.js?v=1"></script>
 <dialog id="installDialog" aria-labelledby="installTitle">
 <form method="dialog"><button aria-label="닫기" class="icon-btn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
 <img src="./mung-192.png" width="66" height="66" alt="">
@@ -147,13 +160,13 @@ function challengeUrl(index){const url=new URL(location.href);url.search='';url.
 function lines(ctx,text,x,y,w,step){let line='';for(const c of text){if(ctx.measureText(line+c).width>w&&line){ctx.fillText(line,x,y);line=c;y+=step}else line+=c}if(line)ctx.fillText(line,x,y);return y+step}async function imageBlob(){await document.fonts?.ready;const cvs=document.createElement('canvas');cvs.width=1080;cvs.height=1350;const ctx=cvs.getContext('2d');ctx.fillStyle='#f6f4ea';ctx.fillRect(0,0,1080,1350);ctx.fillStyle='#315a46';ctx.fillRect(55,55,970,1240);ctx.fillStyle='#dcf39d';ctx.font='bold 34px sans-serif';ctx.fillText('🐾 GODSAENGMUNG · CS CHALLENGE',116,153);ctx.fillStyle='#fffbea';ctx.font='bold 72px sans-serif';ctx.fillText('오늘도 갓생 한 문제!',116,274);const q=current();ctx.font='bold 34px sans-serif';ctx.fillText(q.topic+' · '+today,116,346);ctx.font='bold 48px sans-serif';let y=lines(ctx,q.q,116,480,840,73);ctx.fillStyle='#dcf39d';ctx.font='bold 44px sans-serif';y=lines(ctx,sessionCorrect===sessionDone?'오늘도 한 걸음 성장! 🎉':'오늘도 배우는 중! 🐶',116,Math.min(y+85,900),830,64);ctx.fillStyle='#fffbea';ctx.font='bold 32px sans-serif';ctx.fillText(`${sessionCorrect} / ${sessionDone} 정답 · 내 기록`,116,1050);ctx.font='30px sans-serif';ctx.fillText('친구도 풀 수 있을까?',116,1150);ctx.fillText('갓생멍 · 하루 1분 컴공 퀴즈',116,1210);return await new Promise((resolve,reject)=>cvs.toBlob(b=>b?resolve(b):reject(Error('canvas')),'image/png'))}async function download(){try{const blob=await imageBlob(),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=`godsaengmung-${today}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(u),10000);toast('공유 카드 저장 완료! 스토리에서 친구에게 도전해봐.')}catch{toast('이미지를 저장하지 못했어. 다시 시도해줘.')}}$('download').onclick=download;$('finishDownload').onclick=download;
 document.addEventListener('keydown',e=>{
  if(e.altKey||e.ctrlKey||e.metaKey||e.repeat||e.target.closest('input,select,textarea,[contenteditable]')||$('quiz').classList.contains('hidden'))return;
- if(!$('installDialog').open&&!e.ctrlKey&&!e.shiftKey&&$('options').getBoundingClientRect().bottom>80&&/^[1-4]$/.test(e.key)&&selection===null&&$('study').getBoundingClientRect().top<innerHeight){
+ if(!$('puppyDialog').open&&!$('installDialog').open&&!e.ctrlKey&&!e.shiftKey&&$('options').getBoundingClientRect().bottom>80&&/^[1-4]$/.test(e.key)&&selection===null&&$('study').getBoundingClientRect().top<innerHeight){
    const option=$('options').children[Number(e.key)-1];
    if(option){e.preventDefault();option.click()}
  }
 });
 if(mode==='challenge')render();else begin('daily',false,false);
-</script><script src="scroll.js?v=app1"></script><script>
+</script><script src="scroll.js?v=app2"></script><script>
 // The original array index is also the public ?q= identifier. Never renumber it.
 (()=>{
  const label=$('dbState'), list=$('attemptList');

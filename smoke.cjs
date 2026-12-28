@@ -9,7 +9,7 @@ const root = path.resolve(__dirname);
   const context = await browser.newContext({ acceptDownloads: true });
   await context.route('https://quiz.test/**', route => {
     const name = new URL(route.request().url()).pathname.slice(1) || 'index.html';
-    if (!['index.html', 'scroll.js', 'scroll.css', 'install.js', 'manifest.webmanifest', 'meadow.svg', 'mung-192.png', 'mung-512.png'].includes(name)) return route.abort();
+    if (!['index.html', 'scroll.js', 'scroll.css', 'install.js', 'puppy.js', 'manifest.webmanifest', 'meadow.svg', 'mung-192.png', 'mung-512.png'].includes(name)) return route.abort();
     return route.fulfill({ contentType: name.endsWith('.webmanifest') ? 'application/manifest+json' : name.endsWith('.svg') ? 'image/svg+xml' : name.endsWith('.png') ? 'image/png' : name.endsWith('.css') ? 'text/css' : name.endsWith('.js') ? 'text/javascript' : 'text/html', body: fs.readFileSync(path.join(root, name)) });
   });
   const page = await context.newPage({ viewport: { width: 1280, height: 900 } });
@@ -17,6 +17,30 @@ const root = path.resolve(__dirname);
   page.setDefaultTimeout(6000);
   await page.goto('https://quiz.test/');
   assert.equal(await page.locator('#scene .face').count(), 6);
+  await page.setViewportSize({width:320,height:680});
+  assert.ok(await page.locator('#puppyOpen span').evaluate(el =>
+    el.offsetHeight < 30 && el.getBoundingClientRect().right <= document.getElementById('intro').getBoundingClientRect().right));
+  await page.locator('#puppyOpen').click();
+  const model = page.locator('#puppyDialog canvas');
+  await page.waitForFunction(() => document.querySelector('#puppyDialog canvas').getContext('2d').getImageData(310,310,1,1).data[3] > 0);
+  const startPose = await model.evaluate(el => el.toDataURL());
+  await page.locator('[data-turn="45"]').click();
+  assert.equal(await page.locator('#puppyAngle').inputValue(), '29');
+  await page.locator('#puppyAngle').press('End');
+  assert.equal(await page.locator('#puppyAngle').inputValue(), '180');
+  await page.evaluate(() => new Promise(r=>requestAnimationFrame(r)));
+  assert.ok(await model.evaluate(el=>el.toDataURL()) !== startPose);
+  await page.locator('[data-turn="front"]').click();
+  const rect = await model.boundingBox();
+  await page.mouse.move(rect.x+rect.width*.25, rect.y+rect.height*.55);
+  await page.mouse.down();
+  await page.mouse.move(rect.x+rect.width*.5, rect.y+rect.height*.55, {steps:4});
+  await page.mouse.up();
+  assert.ok(Math.abs(Number(await page.locator('#puppyAngle').inputValue())-90) < 3);
+  await page.keyboard.press('1');
+  assert.equal(await page.evaluate(()=>selection), null);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(()=>document.activeElement.id), 'puppyOpen');
   async function checkRoute(width, height) {
     await page.setViewportSize({width, height});
     const sample = top => page.evaluate(async y => {

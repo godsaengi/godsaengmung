@@ -233,3 +233,30 @@ h1{font-size:21px}
 .opt{padding:10px;min-height:52px}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+/* The original rotating cube remains as a small toy beside the model. */
+#puppyOpen{position:absolute;left:75%;top:46%;height:95%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:35%;isolation:isolate}
+#puppyOpen canvas,.model-view canvas{width:100%;height:100%;display:block;position:relative}
+#puppyOpen:before,.model-view:before{content:"";position:absolute;bottom:4%;left:17%;width:66%;height:11%;border-radius:50%;background:radial-gradient(ellipse,#1c4c3866,transparent 70%);transform:skew(-18deg)}
+#puppyOpen span{position:absolute;white-space:nowrap;width:max-content;display:flex;align-items:center;justify-content:center;gap:3px;color:white;bottom:0;left:62%;background:#144c40;border:1px solid #fff9;padding:3px 8px;border-radius:18px;font-size:12px;font-weight:750;box-shadow:0 3px 7px #19473120}
+#puppyOpen .ico{width:18px;height:18px}
+#puppyOpen:not([hidden]) + .scene{top:76%;left:60%;transform:translate(-50%,-50%) scale(.165)}
+#puppyDialog{background:linear-gradient(160deg,#f7fff6,#e4f6ef);padding:22px;width:min(410px,94vw);overflow:auto;border-radius:28px;box-shadow:0 22px 70px #0a251540}
+#puppyDialog h2{margin:6px 0 4px;font-size:22px}
+#puppyDialog p{font-size:14px;color:var(--muted)}
+#puppyDialog form{margin:-6px -8px 0 0}
+.model-view{clear:both;position:relative;aspect-ratio:1;width:min(100%,48svh);margin:8px auto 5px;background:radial-gradient(ellipse at 50% 70%,#bfebc8,transparent 69%)}
+.model-view canvas{touch-action:none;cursor:grab}
+.model-view canvas:active{cursor:grabbing}
+.angle,.rotations{display:flex;align-items:center;gap:8px}
+.angle input{min-width:0;flex:1;accent-color:var(--green);height:42px;cursor:pointer}
+.angle output{width:46px;text-align:right;font-size:14px;font-variant-numeric:tabular-nums}
+.rotations{margin-top:5px}
+.rotations button{flex:1;background:#fff;border-radius:14px;min-height:46px;font-weight:700;font-size:15px;color:var(--green)}
+.rotations button:nth-child(2){background:var(--green);color:white}
+@media(max-width:1060px){#puppyOpen:not([hidden]) + .scene{left:59%;transform:translate(-50%,-50%) scale(.132)}}
+@media(max-width:490px){
+  #puppyOpen{height:92%;left:76%}
+  #puppyOpen:not([hidden]) + .scene{left:59%;top:77%;transform:translate(-50%,-50%) scale(.106)}
+  #puppyOpen span{font-size:11px;left:55%;padding:2px 6px}
+}
+@media(max-width:360px){#puppyOpen{height:86%}#puppyOpen span{left:49%}#puppyOpen:not([hidden]) + .scene{left:60%;transform:translate(-50%,-50%) scale(.09)}}

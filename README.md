@@ -6,6 +6,7 @@
 - 오늘의 문제, 랜덤 10문제 챌린지, 주제별 학습, 오답 복습
 - 실제로 문제를 푼 날짜를 기준으로 연속 학습과 최근 7일 기록 표시
 - 친구에게 같은 문제를 보내는 링크와 PNG 결과 카드
+- 배너의 갓생멍을 눌러 3D 캐릭터를 360° 회전하기. 드래그, 방향키 슬라이더와 45° 회전 버튼을 지원합니다.
 - 스크롤 위치에 따라 앞뒤로 회전하는 CSS 3D 큐브
 - 운영체제 동작 줄이기 설정과 수동 동작 끄기, 모바일·키보드 지원
 
@@ -19,7 +20,7 @@
 
 ## 브라우저에서 실행
 
-저장소 루트에서 `python -m http.server 8080 --bind 127.0.0.1`을 실행하고 `http://127.0.0.1:8080/`에서 확인합니다. 정적 배포에는 index.html, scroll.css, scroll.js, install.js, sw.js, manifest.webmanifest, meadow.svg와 두 mung PNG 아이콘이 필요합니다. 오프라인 파일을 변경하면 sw.js의 캐시 버전도 올려 주세요. SQLite 버전은 개인화된 응답을 오프라인 캐시에 저장하지 않습니다.
+저장소 루트에서 `python -m http.server 8080 --bind 127.0.0.1`을 실행하고 `http://127.0.0.1:8080/`에서 확인합니다. 정적 배포에는 index.html, scroll.css, scroll.js, puppy.js, install.js, sw.js, manifest.webmanifest, meadow.svg와 두 mung PNG 아이콘이 필요합니다. 오프라인 파일을 변경하면 sw.js의 캐시 버전도 올려 주세요. SQLite 버전은 개인화된 응답을 오프라인 캐시에 저장하지 않습니다.
 
 GitHub Pages를 사용하려면 저장소 Settings → Pages에서 `main` / `(root)`를 선택합니다. 저장소 업로드만으로 Pages 배포가 완료되는 것은 아닙니다.
 
