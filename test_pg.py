@@ -28,7 +28,15 @@ with TestClient(app) as client:
         saved = json.loads(c.execute('SELECT snapshot FROM progress').fetchone()[0])
         assert saved['answers']['0']['wrong'] is False
     c.close()
+    # The browser must receive a JSON object before either quiz mode renders.
+    html = client.get('/?q=0').text
+    prefix = 'const serverProgress='
+    restored, _ = json.JSONDecoder().raw_decode(html.split(prefix, 1)[1])
+    assert restored == saved
+    assert restored['answers']['0']['choice'] == wrong and len(restored['days']) == 1
+    assert html.index(prefix) < html.index('if(mode===\'challenge\')render()')
     reset = client.post('/api/answer', json=None, headers={'x-reset': 'yes'})
     assert reset.status_code == 200 and reset.json() == {'reset': True}
+    assert prefix + 'null;' in client.get('/').text
 print('PASS: 19 seeded questions, answer grading, duplicate prevention, progress update and reset')
 _test_data.cleanup()

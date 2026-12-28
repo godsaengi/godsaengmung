@@ -57,8 +57,10 @@ def home(req:Request):
     start=h.index('const questions=')
     end=h.index('const $=',start)
     def safe(x):return json.dumps(x,ensure_ascii=False).replace('<',r'\u003c')
-    h=h[:start]+'const questions='+safe(data)+';\n'+h[end:]
-    h=h.replace("if(mode==='challenge')render();",('state='+safe(saved[0])+';' if saved else '')+"if(mode==='challenge')render();")
+    # SQLite stores JSON text. Decode once so the page receives an object.
+    progress=json.loads(saved['snapshot']) if saved else None
+    h=(h[:start]+'const questions='+safe(data)+';\n'
+       +'const serverProgress='+safe(progress)+';\n'+h[end:])
     h=h.replace('</body>','<script src="/sync.js"></script></body>')
     r=HTMLResponse(h,headers={'Cache-Control':'no-store'})
     r.set_cookie('mung_id',str(uid),httponly=True,samesite='strict',secure=bool(hostname),max_age=31536000)
