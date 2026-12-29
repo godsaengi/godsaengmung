@@ -121,6 +121,14 @@ const root = path.resolve(__dirname);
   await page.locator('.opt').nth(await page.evaluate(() => current().answer)).click();
   assert.equal(await page.evaluate(() => state.answers[queue[position]].wrong), false);
   assert.equal(await page.evaluate(() => state.answers[17].choice), firstChoice ?? wrong, 'Review preserves the first answer');
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.locator('#historyTab').click();
+  await page.locator('#wrong').press('Enter');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'next', 'Resume the last review even after clearing the wrong list');
+  await page.keyboard.press('Enter');
+  assert.match(await page.locator('#finishScore').innerText(), /1 \/ 1문제 정답 · 100점/);
+  await page.locator('#wrong').click();
+  assert.equal(await page.locator('#toast').innerText(), '복습할 오답이 없어요.');
   for (const width of [320, 390, 768]) {
     await page.setViewportSize({ width, height: 844 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'No horizontal overflow at ' + width);

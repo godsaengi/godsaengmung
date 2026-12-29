@@ -110,11 +110,11 @@ historyTab.onclick = $('streakPill').onclick = showRecords;
 $('quickShare').onclick = shareChallenge;
 for(const id of ['daily','free','wrong']){
   $(id).onclick = () => {
-    if (id === 'wrong' && !questions.some((_,i)=>state.answers[i]?.wrong)) {
+    const resume = mode === id && (id === 'wrong' || today === fmt.format(Date.now())) && $('finish').classList.contains('hidden');
+    if (!resume && id === 'wrong' && !questions.some((_,i)=>state.answers[i]?.wrong)) {
       toast('복습할 오답이 없어요.');
       return;
     }
-    const resume = mode === id && today === fmt.format(Date.now()) && $('finish').classList.contains('hidden');
     if (!resume) begin(id, false, false);
     atRecords = false;
     markTab(false);
