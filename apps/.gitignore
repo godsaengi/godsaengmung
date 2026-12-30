@@ -1,0 +1,10 @@
+/build/
+__pycache__/
+*.p12
+*.jks
+*.keystore
+*.password
+*.apk
+*.idsig
+*.exe
+*.zip
