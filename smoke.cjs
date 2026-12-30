@@ -9,7 +9,7 @@ const root = path.resolve(__dirname);
   const context = await browser.newContext({ acceptDownloads: true });
   await context.route('https://quiz.test/**', route => {
     const name = new URL(route.request().url()).pathname.slice(1) || 'index.html';
-    if (!['index.html', 'scroll.js', 'scroll.css', 'install.js', 'puppy.js', 'manifest.webmanifest', 'meadow.svg', 'mung-192.png', 'mung-512.png'].includes(name)) return route.abort();
+    if (!['index.html', 'scroll.js', 'scroll.css', 'install.js', 'account.js', 'puppy.js', 'manifest.webmanifest', 'meadow.svg', 'mung-192.png', 'mung-512.png'].includes(name)) return route.abort();
     return route.fulfill({ contentType: name.endsWith('.webmanifest') ? 'application/manifest+json' : name.endsWith('.svg') ? 'image/svg+xml' : name.endsWith('.png') ? 'image/png' : name.endsWith('.css') ? 'text/css' : name.endsWith('.js') ? 'text/javascript' : 'text/html', body: fs.readFileSync(path.join(root, name)) });
   });
   const page = await context.newPage({ viewport: { width: 1280, height: 900 } });

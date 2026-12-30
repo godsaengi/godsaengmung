@@ -11,8 +11,9 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./mung-192.png">
 <link rel="apple-touch-icon" href="./mung-192.png">
-<link rel="stylesheet" href="./scroll.css?v=app2">
-<script defer src="./install.js?v=app1"></script>
+<link rel="stylesheet" href="./scroll.css?v=4">
+<script defer src="./install.js?v=4"></script>
+<script defer src="./account.js?v=4"></script>
 </head>
 <body id="page-start">
 <a class="skip-link" href="#quizPanel">문제 풀기로 바로 가기</a>
@@ -27,7 +28,8 @@
 <div class="tools">
 <button id="streakPill" aria-label="연속 학습 기록 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ff8237" d="M13 1c1 6 8 9 8 14a9 9 0 0 1-18 0c0-3 2-6 4-8-.4 3 1 4 2 4 3-4 2-7 4-10Z"/><path fill="#ffdb68" d="M12 12c-1 3-4 4-4 7a4 4 0 1 0 8 0c0-3-3-4-4-7Z"/></svg><span id="streakTop">0일</span></button>
 <button id="motionToggle" aria-pressed="false" class="icon-btn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7Zm0 20V12L3 7m9 5 9-5"/></svg><span>3D</span></button>
-<button id="install" aria-label="홈 화면에 앱 추가" title="홈 화면에 앱 추가" class="icon-btn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg><span>앱 설치</span></button>
+<button id="install" aria-label="오프라인 저장" title="오프라인 저장" class="icon-btn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg><span>오프라인 저장</span></button>
+<button id="account" hidden aria-haspopup="dialog">로그인</button>
 </div></header></div>
 <main class="wrap">
 <div class="board" id="study">
@@ -79,15 +81,37 @@
 <dialog id="installDialog" aria-labelledby="installTitle">
 <form method="dialog"><button aria-label="닫기" class="icon-btn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
 <img src="./mung-192.png" width="66" height="66" alt="">
-<h2 id="installTitle">갓생멍을 홈 화면에 추가해요</h2>
+<h2 id="installTitle">오프라인으로 풀기</h2>
 <p id="installGuide"></p>
-<p class="sidecopy" id="offlineStatus"></p>
+<button id="nativeInstall" class="button" hidden>앱 설치</button>
+<p class="sidecopy" id="offlineStatus" role="status"></p>
+<button id="repair" class="button alt" hidden>다시 저장</button>
+<button id="saveQuiz" class="button">퀴즈 파일 저장</button>
+<p class="sidecopy" id="fileHelp">저장한 HTML 파일을 컴퓨터 브라우저에서 열면 인터넷 없이 풀 수 있어요. 웹에서 푼 기록과 계정은 파일에 포함되지 않아요.</p>
+<button id="copyApp" class="text-btn">다른 브라우저에서 열 주소 복사</button>
+</dialog>
+<dialog id="accountDialog" aria-labelledby="accountTitle">
+<button id="accountClose" class="icon-btn" aria-label="닫기"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<img src="./mung-192.png" width="54" height="54" alt="">
+<h2 id="accountTitle">로그인</h2>
+<p id="accountInfo" class="sidecopy"></p>
+<form id="accountForm" method="dialog">
+<label>아이디<input id="profileName" autocomplete="username" required maxlength="20" placeholder="한글, 영문, 숫자, _"></label>
+<label>비밀번호<input id="profilePass" type="password" autocomplete="current-password" required minlength="8" maxlength="128" placeholder="8자 이상"></label>
+<label id="confirmLabel" hidden>비밀번호 확인<input id="profileConfirm" type="password" autocomplete="new-password" maxlength="128" placeholder="한 번 더 입력해 주세요"></label>
+<p id="accountError" role="alert"></p>
+<button id="accountSubmit" class="button">로그인</button>
+<button id="switchAuth" type="button" class="text-btn">처음이라면 회원가입</button>
+<button id="guest" type="button" class="button alt">로그인 없이 계속하기</button>
+</form>
+<button id="logout" class="button" hidden>로그아웃</button>
 </dialog>
 <script>
 'use strict';
 // Official Instagram account confirmed in the project context.
 const INSTAGRAM_URL='https://www.instagram.com/godsaeng.dog.ai/';
 document.getElementById('igHeader').href=INSTAGRAM_URL;
+let profileActive=false;
 const questions=[
 {topic:'HTTP · 네트워크',q:'로그인이 필요한 API에 인증 정보 없이 요청하면 적절한 상태 코드는?',options:['200 OK','401 Unauthorized','403 Forbidden','500 Internal Server Error'],answer:1,explain:'401은 유효한 인증 정보가 없을 때 사용해. 403은 권한 등의 이유로 수행을 거부한 경우야.',take:'인증 정보 없음 → 401'},
 {topic:'데이터베이스',q:'DB 인덱스를 추가하면 모든 작업이 빨라질까?',options:['조회·쓰기 모두 빨라진다','저장 공간은 쓰지 않는다','조회에 도움이 되지만 쓰기 비용은 늘 수 있다','인덱스는 정렬에 못 쓴다'],answer:2,explain:'인덱스는 조회를 도와주지만 INSERT·UPDATE·DELETE 때 관리 비용과 공간이 들어.',take:'인덱스는 조회 이점과 쓰기 비용의 균형'},
@@ -130,6 +154,12 @@ function dailyIndex(day){
   return seed%questions.length;
 }
 let mode='daily',queue=[dailyIndex(today)],position=0,selection=null,sessionCorrect=0,sessionDone=0,reviewed=[];const challengeParam=new URLSearchParams(location.search).get('q');let challengeIndex=Number(challengeParam);if(challengeParam!==null&&/^\d+$/.test(challengeParam)&&challengeIndex>=0&&challengeIndex<questions.length){mode='challenge';queue=[challengeIndex];$('challenge').textContent='친구가 보낸 문제 도착! 🐾 네가 맞힐 수 있을까?';$('challenge').classList.remove('hidden')};
+function openPractice(index){
+  begin('daily',false,false);
+  mode='challenge';queue=[index];render();
+  $('quizPanel').scrollIntoView({block:'start'});
+  $('question').focus({preventScroll:true});
+}
 function store(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{toast('저장 공간을 사용할 수 없어 기록이 임시로 유지돼.')}}function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').classList.add('hidden'),3200)}function current(){return questions[queue[position]]}function shuffle(items){const a=[...items];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}function streak(){const dates=new Set(state.days),now=new Date();let count=0;for(let t=0;t<1000;t++){let d=new Date(now.getTime()-t*86400000);const key=fmt.format(d);if(t===0&&!dates.has(key))continue;if(!dates.has(key))break;count++}return count}function updateTopics(){
   const topics=[...new Set(questions.map(q=>q.topic))];
   topics.forEach((topic,k)=>{
@@ -155,12 +185,12 @@ function answer(n){if(selection!==null)return;selection=n;
   const i=queue[position],q=current(),wasCorrect=n===q.answer;if(!(i in state.answers))state.answers[i]={choice:n,wrong:!wasCorrect};else if(!wasCorrect)state.answers[i].wrong=true;else if(mode==='wrong')state.answers[i].wrong=false;state.days=[...new Set([...state.days,today])].sort();sessionDone++;if(wasCorrect)sessionCorrect++;if(mode==='wrong')reviewed.push(i);store({questionId:i,choice:n,correct:wasCorrect,mode,day:today,at});const list=[...$('options').children];list.forEach((b,k)=>{b.disabled=true;if(k===q.answer)b.classList.add('correct');else if(k===n)b.classList.add('wrong')});const strong=document.createElement('strong');strong.textContent=wasCorrect?'🎉 정답! 오늘도 성장했멍!':'🐾 틀려도 괜찮아, 지금 배우면 되멍!';const p=document.createElement('p');p.textContent=`정답: ${q.options[q.answer]}\n${q.explain}\n✅ 한 줄 요약: ${q.take}`;p.style.whiteSpace='pre-line';$('result').replaceChildren(strong,p);$('result').classList.remove('hidden');$('download').classList.remove('hidden');$('share').classList.remove('hidden');$('next').classList.remove('hidden');$('next').textContent=position===queue.length-1?'결과 보기 →':'다음 문제 →';$('note').textContent='공유 카드에는 정답이 표시되지 않아요.';stats();$('next').focus({preventScroll:true});$('actions').scrollIntoView({block:'nearest'})}
 function finish(){stats();$('quiz').classList.add('hidden');$('finish').classList.remove('hidden');const count=queue.length;$('finishHeading').textContent=mode==='wrong'?'오답 복습 완료! 🐾':'학습 완료! 🎉';$('finishScore').textContent=`${sessionCorrect} / ${count}문제 정답 · ${Math.round(sessionCorrect/count*100)}점`;$('finishDescription').textContent=mode==='wrong'?'다시 맞힌 문제는 오답 목록에서 빠졌어. 완벽하지 않아도 꾸준함이 중요해!':'실수한 개념은 오답 복습에서 다시 만나. 결과를 공유하고 친구도 도전시켜봐!'}
 function begin(kind,filtered=false,focus=true){if(kind==='wrong'&&!questions.some((_,i)=>state.answers[i]?.wrong)){toast('복습할 오답이 없어요.');return}if(kind==='free'&&!filtered){$('filter').value='all';$('filter').onchange()}today=fmt.format(new Date());mode=kind;sessionCorrect=0;sessionDone=0;reviewed=[];$('challenge').classList.add('hidden');let indices=questions.map((_,i)=>i);if(kind==='daily')queue=[dailyIndex(today)];else if(kind==='wrong'){queue=shuffle(indices.filter(i=>state.answers[i]?.wrong));if(!queue.length){toast('복습할 오답이 없어! 먼저 문제를 풀어봐.');return begin('free')}}else{const category=$('filter').value;indices=indices.filter(i=>category==='all'||questions[i].topic===category);queue=shuffle(indices).slice(0,10)}position=0;render();if(focus)$('question').focus({preventScroll:true})}
-$('startTopic').onclick=()=>{begin('free',true);$('quizPanel').scrollIntoView()};$('filter').onchange=()=>{$('startTopic').textContent='선택 주제로 '+Math.min(10,questions.filter(q=>$('filter').value==='all'||q.topic===$('filter').value).length)+'문제'};$('next').onclick=()=>{if(position===queue.length-1){finish();$('finishHeading').focus()}else{position++;render();$('question').tabIndex=-1;$('question').focus()}};$('retry').onclick=()=>begin('free',true);$('reset').onclick=()=>{if(confirm('이 브라우저의 갓생멍 풀이·출석 기록을 삭제할까?')){state={answers:{},days:[]};try{localStorage.removeItem(OLD)}catch{}store(null);begin('daily');toast('기록 초기화 완료')}};
+$('startTopic').onclick=()=>{begin('free',true);$('quizPanel').scrollIntoView()};$('filter').onchange=()=>{$('startTopic').textContent='선택 주제로 '+Math.min(10,questions.filter(q=>$('filter').value==='all'||q.topic===$('filter').value).length)+'문제'};$('next').onclick=()=>{if(position===queue.length-1){finish();$('finishHeading').focus()}else{position++;render();$('question').tabIndex=-1;$('question').focus()}};$('retry').onclick=()=>begin('free',true);$('reset').onclick=()=>{if(confirm(profileActive?'로그인한 계정의 풀이·출석 기록을 지울까요?':'게스트의 풀이·출석 기록을 지울까요?')){state={answers:{},days:[]};if(!profileActive)try{localStorage.removeItem(OLD)}catch{}store(null);begin('daily');if(!profileActive)toast('기록 초기화 완료')}};
 function challengeUrl(index){const url=new URL(location.href);url.search='';url.searchParams.set('q',String(index));url.hash='';return url.href}async function copyText(text){if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(text)}else{const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';document.body.append(ta);ta.select();const ok=document.execCommand('copy');ta.remove();if(!ok)throw Error('copy unavailable')}}async function shareChallenge(){if(!/^https?:$/.test(location.protocol)){toast('공개 웹주소로 접속하면 친구에게 문제 링크를 보낼 수 있어.');return}const index=queue[Math.min(position,queue.length-1)],q=questions[index],url=challengeUrl(index),message=`🐾 갓생멍 컴공 1분 대결!\n${q.q}\n너는 정답 맞힐 수 있어?\n${url}`;try{if(navigator.share){await navigator.share({title:'갓생멍 CS 도전장',text:`🐾 ${q.q}\n너도 풀어볼래?`,url});return}await copyText(message);toast('문제 링크 복사 완료! 친구에게 보내봐.')}catch(e){if(e.name!=='AbortError')toast('공유 실패. 링크를 주소창에서 복사해줘.')}}$('share').onclick=shareChallenge;$('challengeShare').onclick=shareChallenge;$('finishShare').onclick=shareChallenge;
 function lines(ctx,text,x,y,w,step){let line='';for(const c of text){if(ctx.measureText(line+c).width>w&&line){ctx.fillText(line,x,y);line=c;y+=step}else line+=c}if(line)ctx.fillText(line,x,y);return y+step}async function imageBlob(){await document.fonts?.ready;const cvs=document.createElement('canvas');cvs.width=1080;cvs.height=1350;const ctx=cvs.getContext('2d');ctx.fillStyle='#f6f4ea';ctx.fillRect(0,0,1080,1350);ctx.fillStyle='#315a46';ctx.fillRect(55,55,970,1240);ctx.fillStyle='#dcf39d';ctx.font='bold 34px sans-serif';ctx.fillText('🐾 GODSAENGMUNG · CS CHALLENGE',116,153);ctx.fillStyle='#fffbea';ctx.font='bold 72px sans-serif';ctx.fillText('오늘도 갓생 한 문제!',116,274);const q=current();ctx.font='bold 34px sans-serif';ctx.fillText(q.topic+' · '+today,116,346);ctx.font='bold 48px sans-serif';let y=lines(ctx,q.q,116,480,840,73);ctx.fillStyle='#dcf39d';ctx.font='bold 44px sans-serif';y=lines(ctx,sessionCorrect===sessionDone?'오늘도 한 걸음 성장! 🎉':'오늘도 배우는 중! 🐶',116,Math.min(y+85,900),830,64);ctx.fillStyle='#fffbea';ctx.font='bold 32px sans-serif';ctx.fillText(`${sessionCorrect} / ${sessionDone} 정답 · 내 기록`,116,1050);ctx.font='30px sans-serif';ctx.fillText('친구도 풀 수 있을까?',116,1150);ctx.fillText('갓생멍 · 하루 1분 컴공 퀴즈',116,1210);return await new Promise((resolve,reject)=>cvs.toBlob(b=>b?resolve(b):reject(Error('canvas')),'image/png'))}async function download(){try{const blob=await imageBlob(),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=`godsaengmung-${today}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(u),10000);toast('공유 카드 저장 완료! 스토리에서 친구에게 도전해봐.')}catch{toast('이미지를 저장하지 못했어. 다시 시도해줘.')}}$('download').onclick=download;$('finishDownload').onclick=download;
 document.addEventListener('keydown',e=>{
  if(e.altKey||e.ctrlKey||e.metaKey||e.repeat||e.target.closest('input,select,textarea,[contenteditable]')||$('quiz').classList.contains('hidden'))return;
- if(!$('puppyDialog').open&&!$('installDialog').open&&!e.ctrlKey&&!e.shiftKey&&$('options').getBoundingClientRect().bottom>80&&/^[1-4]$/.test(e.key)&&selection===null&&$('study').getBoundingClientRect().top<innerHeight){
+ if(!document.querySelector('dialog[open]')&&!e.ctrlKey&&!e.shiftKey&&$('options').getBoundingClientRect().bottom>80&&/^[1-4]$/.test(e.key)&&selection===null&&$('study').getBoundingClientRect().top<innerHeight){
    const option=$('options').children[Number(e.key)-1];
    if(option){e.preventDefault();option.click()}
  }
@@ -170,18 +200,7 @@ if(mode==='challenge')render();else begin('daily',false,false);
 // The original array index is also the public ?q= identifier. Never renumber it.
 (()=>{
  const label=$('dbState'), list=$('attemptList');
- let db,changed=false,pending=[];
- function unavailable(){
-   label.textContent='상세 기록을 저장할 수 없어요. 브라우저 저장 권한을 확인해 주세요.';
-   db=null;pending=null;
- }
- function recent(){
-   if(!db)return;
-   const read=db.transaction('attempts').objectStore('attempts').openCursor(null,'prev');
-   const rows=[];
-   read.onsuccess=()=>{
-     const cursor=read.result;
-     if(cursor&&rows.length<5){rows.push(cursor.value);cursor.continue();return}
+ const showRows=rows=>{
      list.replaceChildren();
      label.textContent=rows.length?'최근 '+rows.length+'회 · 문제를 누르면 다시 풀 수 있어요.':'다음 풀이부터 이 브라우저에 기록돼요.';
      for(const a of rows){
@@ -193,9 +212,30 @@ if(mode==='challenge')render();else begin('daily',false,false);
        meta.style.cssText='display:block;color:'+(a.correct?'#145847':'#a13629');
        meta.textContent=a.day.slice(5).replace('-','.')+' · '+q.topic+' · '+(a.correct?'정답':'오답')+' · 선택 '+String.fromCharCode(65+a.choice);
        row.append(meta,document.createTextNode(q.q));
-       row.onclick=()=>{const u=new URL(location.href);u.searchParams.set('q',a.questionId);u.hash='study';if(u.search===location.search)location.reload();else location.assign(u.href)};
+       row.onclick=()=>{
+         if(profileActive){
+           openPractice(a.questionId);
+           return;
+         }
+         const u=new URL(location.href);u.searchParams.set('q',a.questionId);u.hash='study';if(u.search===location.search)location.reload();else location.assign(u.href)};
        list.append(row);
      }
+ };
+ document.addEventListener('profile-history',e=>showRows(e.detail));
+ document.addEventListener('guest-history',()=>{list.replaceChildren();if(db)recent();else label.textContent='게스트 기록을 불러오는 중…'});
+ let db,changed=false,pending=[];
+ function unavailable(){
+   if(!profileActive)label.textContent='상세 기록을 저장할 수 없어요. 브라우저 저장 권한을 확인해 주세요.';
+   db=null;pending=null;
+ }
+ function recent(){
+   if(!db)return;
+   const read=db.transaction('attempts').objectStore('attempts').openCursor(null,'prev');
+   const rows=[];
+   read.onsuccess=()=>{
+     const cursor=read.result;
+     if(cursor&&rows.length<5){rows.push(cursor.value);cursor.continue();return}
+     if(!profileActive)showRows(rows);
    };
  }
  function write(item){
@@ -234,6 +274,7 @@ if(mode==='challenge')render();else begin('daily',false,false);
      questions.forEach((q,id)=>tx.objectStore('questions').put({...q,id}));
      const p=tx.objectStore('progress'),get=p.get('current');
      get.onsuccess=()=>{
+       if(profileActive)return;
        let cached=false;
        try{cached=!!localStorage.getItem(KEY)}catch{}
        if(!changed&&!cached&&get.result){

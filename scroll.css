@@ -260,3 +260,21 @@ h1{font-size:21px}
   #puppyOpen span{font-size:11px;left:55%;padding:2px 6px}
 }
 @media(max-width:360px){#puppyOpen{height:86%}#puppyOpen span{left:49%}#puppyOpen:not([hidden]) + .scene{left:60%;transform:translate(-50%,-50%) scale(.09)}}
+
+#account{font-weight:750;font-size:14px;white-space:nowrap;background:var(--green);color:white;padding:0 15px;min-height:40px;border-radius:14px}
+#accountClose{float:right;margin:-8px -8px 0 0}
+#accountForm{float:none;display:grid;gap:12px;margin-top:18px}
+#accountForm label{font-size:14px;font-weight:700}
+#accountForm input{display:block;width:100%;padding:12px;margin-top:6px;font:inherit;font-size:16px;font-weight:400;color:var(--ink);border:1px solid #c5d9d0;border-radius:12px;background:#f9fcfa}
+#accountTitle{overflow-wrap:anywhere}
+#accountError{color:#a13629;font-size:14px;margin:0}
+#accountError:empty{display:none}
+#accountForm .button:disabled{opacity:.6}
+.text-btn{display:block;font-size:14px;font-weight:700;color:var(--green);min-height:40px;text-align:center}
+#installDialog button:not(.icon-btn),#logout{width:100%;margin-top:12px}
+#installDialog .sidecopy,#accountInfo{font-size:14px;color:var(--muted);line-height:1.6}
+#offlineStatus{background:#edf6f0;padding:12px;border-radius:12px;margin-top:14px}
+#offlineStatus[data-ready=true]{color:#146b51}
+@media(max-width:1180px){.tools .icon-btn span{display:none}}
+@media(max-width:420px){#account{padding:0 10px;font-size:13px}header{gap:4px}.tools .icon-btn{min-width:38px;padding:0 6px}#streakPill{padding:0 6px;margin-right:0}}
+@media(max-width:359px){.brand img{display:none}#accountDialog,#installDialog{padding:20px}}
